@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>회의 가능 시간 검색기</title>
+    <!-- 
+      실제 디자인을 위해서는 CSS 파일이 필요합니다. 
+      (예: <link rel="stylesheet" href="style.css">) 
+      아이콘 표시를 위해 Font Awesome 같은 라이브러리를 연결할 수 있습니다.
+    -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    
+    <!-- This HTML file includes basic styles for layout demonstration -->
+    <style>
+        body { 
+            font-family: 'Malgun Gothic', sans-serif; 
+            display: flex; 
+            margin: 0; 
+            height: 100vh; 
+            background-color: #f0f2f5;
+        }
+        
+        /* 1. Sidebar Styles */
+        .sidebar { 
+            width: 350px; 
+            border-right: 1px solid #ccc; 
+            padding: 20px; 
+            overflow-y: auto; 
+            background: #ffffff; 
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+        }
+        
+        /* 2. Main Content Styles */
+        .main-content { 
+            flex-grow: 1; 
+            padding: 20px; 
+            overflow-y: auto; 
+        }
+        
+        h1, h2, h3, h4 { 
+            margin-top: 0; 
+            color: #333;
+        }
+        
+        h1 { font-size: 1.5em; color: #0056b3; }
+        h2 { font-size: 1.3em; border-bottom: 2px solid #eee; padding-bottom: 10px;}
+        h3 { font-size: 1.1em; }
+
+        /* Lists for teachers and groups */
+        .teacher-list, .group-list { 
+            list-style: none; 
+            padding-left: 0; 
+            max-height: 200px; 
+            overflow-y: auto; 
+            border: 1px solid #ddd; 
+            background: #fff; 
+            padding: 10px; 
+            border-radius: 5px;
+        }
+        .teacher-list li, .group-list li { 
+            padding: 8px 5px; 
+            border-bottom: 1px solid #f0f0f0;
+            cursor: pointer;
+        }
+        .teacher-list li:last-child, .group-list li:last-child {
+            border-bottom: none;
+        }
+        .teacher-list li:hover, .group-list li:hover {
+            background-color: #f9f9f9;
+        }
+        
+        /* Display for selected teachers */
+        .selected-teachers-display { 
+            padding: 10px; 
+            background: #f4f7f6; 
+            border: 1px solid #ddd;
+            border-radius: 5px; 
+            min-height: 40px; 
+            margin: 15px 0;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        /* Tag for each selected teacher */
+        .selected-teachers-display span { 
+            background: #007bff; 
+            color: white; 
+            padding: 5px 10px; 
+            border-radius: 15px; 
+            margin: 2px; 
+            display: inline-flex; 
+            align-items: center;
+            font-size: 0.9em; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .selected-teachers-display span i {
+            margin-left: 8px;
+            cursor: pointer;
+        }
+
+        /* Action Buttons */
+        .action-buttons button { 
+            width: 100%; 
+            padding: 12px; 
+            font-size: 16px; 
+            margin-top: 10px; 
+            cursor: pointer; 
+            border-radius: 5px;
+            border: none;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+        #search-btn { 
+            background: #007bff; 
+            color: white; 
+        }
+        #search-btn:hover { background: #0056b3; }
+        
+        #save-group-btn { 
+            background: #28a745; 
+            color: white; 
+        }
+        #save-group-btn:hover { background: #1e7e34; }
+        
+        /* Results Area */
+        .results-section { 
+            display: block; /* Show by default, can be hidden by JS */
+        }
+        .result-block { 
+            border: 1px solid #ddd; 
+            padding: 15px; 
+            margin-bottom: 15px; 
+            border-radius: 8px; 
+            background: #fff; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .result-block h4 { 
+            border-bottom: 1px solid #eee; 
+            padding-bottom: 10px; 
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .result-block table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            margin-top: 10px;
+        }
+        .result-block th, .result-block td { 
+            border: 1px solid #e0e0e0; 
+            padding: 10px; 
+            text-align: center; 
+        }
+        .result-block th { 
+            background: #f9f9f9; 
+        }
+        .availability-list { 
+            padding-left: 20px; 
+            margin-top: 5px;
+            margin-bottom: 10px;
+        }
+        .available { color: #28a745; }
+        .unavailable { color: #dc3545; }
+
+        /* Modal (Popup) Styles - Hidden by default */
+        .modal-overlay {
+            display: none; /* Hidden by default. JS will change this to 'flex' */
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+            background: rgba(0,0,0,0.6); 
+            justify-content: center; 
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content { 
+            background: white; 
+            padding: 25px; 
+            border-radius: 8px; 
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+        .modal-content input[type="text"] { 
+            width: 100%; 
+            padding: 8px; 
+            box-sizing: border-box; /* Ensures padding doesn't affect width */
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .modal-buttons {
+            text-align: right; 
+            margin-top: 20px;
+        }
+        .modal-buttons button {
+            padding: 8px 15px;
+            border-radius: 4px;
+            border: 1px solid #ccc;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        #modal-save-btn {
+            background: #007bff;
+            color: white;
+            border-color: #007bff;
+        }
+        
+        /* Utility */
+        hr {
+            border: 0;
+            border-top: 1px solid #e0e0e0;
+            margin: 25px 0;
+        }
+        
+        /* Responsive design for smaller screens */
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+                height: auto;
+            }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                border-right: none;
+                border-bottom: 1px solid #ccc;
+                box-sizing: border-box; /* Include padding in width */
+            }
+            .main-content {
+                width: 100%;
+                box-sizing: border-box; /* Include padding in width */
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ========================== -->
+    <!--     1. Sidebar (Control Panel)     -->
+    <!-- ========================== -->
+    <aside class="sidebar">
+        <h1><i class="far fa-calendar-check" style="color: #007bff;"></i> 회의 시간 검색기</h1>
+        <p>회의에 참석할 교사를 선택하거나 저장된 그룹을 불러오세요.</p>
+
+        <hr>
+
+        <!-- Section for managing saved groups -->
+        <section id="group-management">
+            <h3><i class="fas fa-users"></i> 마이 그룹 (My List)</h3>
+            <p>저장된 그룹을 선택하세요.</p>
+            <ul class="group-list">
+                <!-- Example list. This should be loaded dynamically with JavaScript -->
+                <li><input type="radio" name="saved_group" id="g1"> <label for="g1">성과상여금 다면평가 TF</label></li>
+                <li><input type="radio" name="saved_group" id="g2"> <label for="g2">디지털선도학교 운영진</label></li>
+                <li><input type="radio" name="saved_group" id="g3"> <label for="g3">학과재구조화 위원회</label></li>
+            </ul>
+            <button id="load-group-btn" style="width: auto; padding: 5px 10px; margin-top: 5px;">선택 그룹 불러오기</button>
+        </section>
+
+        <hr>
+
+        <!-- Section for selecting teachers from a list -->
+        <section id="teacher-selection">
+            <h3><i class="fas fa-user-check"></i> 전체 교사 선택</h3>
+            <input type="search" id="teacher-search" placeholder="이름으로 검색..." style="width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px;">
+            <ul class="teacher-list">
+                <!-- This list should be dynamically generated from a database -->
+                <li><input type="checkbox" id="t1" value="김OO"> <label for="t1">김OO (정보)</label></li>
+                <li><input type="checkbox" id="t2" value="이OO"> <label for="t2">이OO (국어)</label></li>
+                <li><input type="checkbox" id="t3" value="박OO"> <label for="t3">박OO (수학)</label></li>
+                <li><input type="checkbox" id="t4" value="최OO"> <label for="t4">최OO (영어)</label></li>
+                <li><input type="checkbox" id="t5" value="정OO"> <label for="t5">정OO (과학)</label></li>
+                <li><input type="checkbox" id="t6" value="윤OO"> <label for="t6">윤OO (사회)</label>
+                <!-- ... more teachers ... -->
+            </ul>
+        </section>
+
+        <hr>
+
+        <!-- Section showing currently selected teachers -->
+        <section id="selected-list">
+            <h3><i class="fas fa-clipboard-list"></i> 선택된 교사 (총 <span id="selected-count">0</span>명)</h3>
+            <div class="selected-teachers-display" id="selected-teachers-container">
+                <!-- Selected teachers will be added here by JavaScript -->
+                <!-- Example: <span>김OO <i class="fas fa-times-circle"></i></span> -->
+            </div>
+        </section>
+
+        <!-- Main action buttons -->
+        <div class="action-buttons">
+            <button id="search-btn" type="button"><i class="fas fa-search"></i> 공강 시간 검색</button>
+            <button id="save-group-btn" type="button"><i class="fas fa-save"></i> 현재 선택 저장</button>
+        </div>
+
+    </aside>
+
+    <!-- ========================== -->
+    <!--     2. Main Content (Results Area)    -->
+    <!-- ========================== -->
+    <main class="main-content">
+        <h2><i class="fas fa-table"></i> 검색 결과</h2>
+        <p>선택된 교사들의 공통 공강 시간입니다.</p>
+        
+        <!-- Results will be displayed here -->
+        <div class="results-section" id="results-container">
+            
+            <!-- 3. Feature: All members are free -->
+            <section id="results-all-free">
+                <h3><i class="fas fa-check-double" style="color: green;"></i> 1. 모두 가능한 시간 (전원 참석 가능)</h3>
+                <div class="result-block">
+                    <!-- Example result (JavaScript will fill this) -->
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>요일</th>
+                                <th>교시</th>
+                                <th>비고</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>월</td>
+                                <td>3교시</td>
+                                <td>본관 2층 회의실 사용 가능</td>
+                            </tr>
+                            <tr>
+                                <td>수</td>
+                                <td>5교시</td>
+                                <td>-</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                     <!-- <p>모두가 가능한 시간이 없습니다.</p> -->
+                </div>
+            </section>
+
+            <hr>
+
+            <!-- 3. Feature: Partial availability -->
+            <section id="results-partial-free">
+                <h3><i class="fas fa-users-cog"></i> 2. 부분 가능한 시간 (인원 순 정렬)</h3>
+                
+                <!-- Example: 4 out of 5 members available -->
+                <div class="result-block">
+                    <h4>
+                        <i class="far fa-calendar-alt"></i> 화요일 2교시 (총 5명 중 <strong>4명</strong> 가능)
+                    </h4>
+                    
+                    <!-- 3. Feature: List of available teachers -->
+                    <strong class="available"><i class="fas fa-check-circle"></i> 가능한 교사 (4명)</strong>
+                    <ul class="availability-list available">
+                        <li>김OO</li>
+                        <li>이OO</li>
+                        <li>박OO</li>
+                        <li>최OO</li>
+                    </ul>
+                    
+                    <!-- 3. Feature: List of unavailable teachers -->
+                    <strong class="unavailable"><i class="fas fa-times-circle"></i> 불가능한 교사 (1명)</strong>
+                    <ul class="availability-list unavailable">
+                        <li>정OO (사유: 2학년 3반 수업)</li>
+                    </ul>
+                </div>
+
+                <!-- Example: 3 out of 5 members available -->
+                <div class="result-block">
+                    <h4>
+                        <i class="far fa-calendar-alt"></i> 목요일 6교시 (총 5명 중 <strong>3명</strong> 가능)
+                    </h4>
+                    <strong class="available"><i class="fas fa-check-circle"></i> 가능한 교사 (3명)</strong>
+                    <ul class="availability-list available">
+                        <li>김OO</li>
+                        <li>박OO</li>
+                        <li>정OO</li>
+                    </ul>
+                    
+                    <strong class="unavailable"><i class="fas fa-times-circle"></i> 불가능한 교사 (2명)</strong>
+                    <ul class="availability-list unavailable">
+                        <li>이OO (사유: 1학년 1반 수업)</li>
+                        <li>최OO (사유: 교외 출장)</li>
+                    </ul>
+                </div>
+                <!-- ... other partial results ... -->
+            </section>
+        </div>
+    </main>
+
+    <!-- ========================== -->
+    <!-- 4. Modal (Popup) for saving a group -->
+    <!-- ========================== -->
+    <div class="modal-overlay" id="save-group-modal">
+        <div class="modal-content">
+            <h4><i class="fas fa-save"></i> 현재 그룹 저장하기</h4>
+            <p>선택된 교사 목록을 저장합니다. 그룹 이름을 입력하세요.</p>
+            <label for="group-name-input" style="display:block; margin-top:15px; margin-bottom:5px;">그룹 이름:</label>
+            <input type="text" id="group-name-input" placeholder="예: 2025학년도 다면평가 TF">
+            <div class="modal-buttons">
+                <button type="button" id="modal-cancel-btn">취소</button>
+                <button type="button" id="modal-save-btn">저장</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 
+      JavaScript is needed to make the buttons work, 
+      show the modal, and load data.
+      (e.g., <script src="app.js"></script>) 
+    -->
+
+</body>
+</html>
